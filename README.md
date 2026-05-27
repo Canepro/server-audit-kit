@@ -12,6 +12,7 @@ Collector **implementations** for [SignalForge](https://github.com/Canepro/signa
 
 This toolkit provides scripts to:
 - collect Linux host audit evidence
+- collect macOS workstation diagnostics
 - collect runtime-oriented container diagnostics
 - collect normalized Kubernetes evidence bundles
 - push those artifacts into SignalForge over the external submit contract
@@ -27,6 +28,7 @@ Good fits:
 ## Features
 
 - **Linux host audit**: System identity, networking, users, SSH config, firewall rules, installed packages, disk and memory usage, running services, and recent errors
+- **Mac diagnostics**: macOS version, FileVault, firewall, remote access, listening TCP services, disk, memory, and Homebrew update signals
 - **Container diagnostics**: Runtime, identity, state, health, restart/OOM signals, bounded current/previous unhealthy log excerpts, bounded CPU and memory snapshots, ports, privilege signals, mounts, secrets, and root filesystem posture for one container
 - **Kubernetes bundle export**: Normalized `kubernetes-bundle.v1` manifest built from `kubectl` JSON
 - **Push-first submission**: One wrapper for multipart upload and ingestion metadata
@@ -59,6 +61,14 @@ This will:
 ```
 
 This writes a `container_diagnostics_<container>_<timestamp>.txt` artifact in the text format SignalForge already accepts as `container-diagnostics`.
+
+### Collect Mac Diagnostics
+
+```bash
+./collect-mac-diagnostics.sh
+```
+
+This writes a `mac_diagnostics_<hostname>_<timestamp>.txt` artifact in the structured text format SignalForge accepts as `mac-diagnostics`.
 
 Useful options:
 
@@ -125,9 +135,10 @@ For **automated** collection, use [signalforge-agent](https://github.com/Canepro
 3. Runs a collector from **this repo**
 4. Uploads the artifact back to SignalForge automatically
 
-The agent orchestrates the HTTP lifecycle (claim → start → collect → upload → fail); this repo provides only the collector scripts. The current agent can now dispatch Linux, container, and Kubernetes collectors from a host install, and Phase 9 job scope now maps directly to collector inputs where available. In practice that means:
+The agent orchestrates the HTTP lifecycle (claim → start → collect → upload → fail); this repo provides only the collector scripts. The current agent can now dispatch Linux, Mac, container, and Kubernetes collectors from a host install, and Phase 9 job scope now maps directly to collector inputs where available. In practice that means:
 
 - Linux host collection is the cleanest end-to-end job-driven path today
+- Mac collection should run from the Mac workstation being inspected
 - container collection can take an explicit target and runtime per job; `SIGNALFORGE_CONTAINER_REF` remains only as a legacy fallback
 - Kubernetes collection can take an explicit `--context` or `SIGNALFORGE_KUBERNETES_CONTEXT`, so job-driven callers do not need to rely on the ambient `kubectl current-context`
 - container image and Kubernetes-native agent deployment now live in the sibling `signalforge-agent` repo; this collectors repo stays focused on collector scripts and the push-submit contract
@@ -155,6 +166,14 @@ For job-driven collection, treat these script inputs as the stable contract this
 - extra per-job inputs: none
 
 This path stays intentionally unchanged. Linux host collection does not require extra job-scoped flags.
+
+**Mac diagnostics**
+
+- collector: `./collect-mac-diagnostics.sh`
+- typed scope: `mac_host`
+- extra per-job inputs: none
+
+Mac collection should run on the workstation being inspected. It does not use the Linux host audit collector.
 
 **Container diagnostics**
 
@@ -198,6 +217,12 @@ These examples show the collector-side invocation shape that the execution-plane
   --container payments-api \
   --runtime podman \
   --hostname runtime-host-a
+```
+
+**Mac diagnostics**
+
+```bash
+./collect-mac-diagnostics.sh --output ./mac-workstation.txt
 ```
 
 **Kubernetes namespace scope**
@@ -266,7 +291,7 @@ Audit complete. Full log saved to: server_audit_20250115_143210.log
 ## Requirements
 
 - Bash 4.0+
-- Python 3 for JSON transformation in the container and Kubernetes collectors
+- Python 3 for JSON transformation in the Mac, container, and Kubernetes collectors
 - Standard Linux utilities (`systemctl`, `ss`, `iptables` or `ufw`, `df`, etc.) for the Linux host audit
 - A supported container runtime (`podman` or `docker`) for `collect-container-diagnostics.sh`
 - `kubectl` with read access to the target cluster or namespace for `collect-kubernetes-bundle.sh`
@@ -278,6 +303,7 @@ Audit complete. Full log saved to: server_audit_20250115_143210.log
 signalforge-collectors/
 ├── README.md                  # This file
 ├── first-audit.sh             # Main audit script
+├── collect-mac-diagnostics.sh # macOS workstation diagnostics exporter
 ├── collect-container-diagnostics.sh  # Container diagnostics exporter
 ├── collect-kubernetes-bundle.sh      # Kubernetes bundle exporter
 ├── submit-to-signalforge.sh   # Reference push to SignalForge (optional)

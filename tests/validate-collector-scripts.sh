@@ -7,6 +7,7 @@ cd "$ROOT"
 bash -n first-audit.sh
 bash -n collect-container-diagnostics.sh
 bash -n collect-kubernetes-bundle.sh
+bash -n collect-mac-diagnostics.sh
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
@@ -524,5 +525,12 @@ docs = {doc["kind"]: json.loads(doc["content"]) for doc in manifest["documents"]
 assert docs["persistent-volume-claims"] == []
 assert docs["persistent-volumes"] == []
 PY
+
+if [[ "$(uname -s)" == "Darwin" ]]; then
+  ./collect-mac-diagnostics.sh --output "$TMP_DIR/mac.txt"
+  grep -q '^=== mac-diagnostics ===$' "$TMP_DIR/mac.txt"
+  grep -q '^os_name: macOS$' "$TMP_DIR/mac.txt"
+  grep -q '^filevault_status:' "$TMP_DIR/mac.txt"
+fi
 
 echo "validate-collector-scripts: ok"
