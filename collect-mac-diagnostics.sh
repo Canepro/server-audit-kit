@@ -119,6 +119,64 @@ listening_tcp_json() {
     awk 'NR>1 {print $1 "\t" $2 "\t" $3 "\t" $8 "\t" $9}' |
     python3 -c '
 import json, re, sys
+import subprocess
+
+path_cache = {}
+signing_cache = {}
+
+def executable_for_pid(pid):
+    if pid in path_cache:
+        return path_cache[pid]
+    value = None
+    if str(pid).isdigit():
+        try:
+            proc = subprocess.run(
+                ["lsof", "-nP", "-p", str(pid), "-a", "-d", "txt", "-Fn"],
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                timeout=2,
+                check=False,
+            )
+            for line in proc.stdout.splitlines():
+                if line.startswith("n/"):
+                    value = line[1:]
+                    break
+        except Exception:
+            value = None
+    path_cache[pid] = value
+    return value
+
+def signing_for_path(path):
+    if not path:
+        return {"signed_by": None, "signing_authority": None, "apple_signed": False}
+    if path in signing_cache:
+        return signing_cache[path]
+    authorities = []
+    try:
+        proc = subprocess.run(
+            ["codesign", "-dv", "--verbose=4", path],
+            text=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            timeout=3,
+            check=False,
+        )
+        for line in proc.stderr.splitlines():
+            if line.startswith("Authority="):
+                authorities.append(line.split("=", 1)[1].strip())
+    except Exception:
+        authorities = []
+    authority_text = " / ".join(authorities) if authorities else None
+    apple_signed = any("Apple" in item or item == "Software Signing" for item in authorities)
+    value = {
+        "signed_by": authorities[0] if authorities else None,
+        "signing_authority": authority_text,
+        "apple_signed": apple_signed,
+    }
+    signing_cache[path] = value
+    return value
+
 rows = []
 for line in sys.stdin:
     parts = line.rstrip("\n").split("\t")
@@ -126,6 +184,8 @@ for line in sys.stdin:
         continue
     command, pid, user, protocol, name = parts[:5]
     match = re.search(r"(?P<address>.+):(?P<port>[0-9*]+)$", name)
+    executable = executable_for_pid(pid)
+    signing = signing_for_path(executable)
     rows.append({
         "command": command,
         "pid": int(pid) if pid.isdigit() else pid,
@@ -133,6 +193,8 @@ for line in sys.stdin:
         "protocol": protocol,
         "address": match.group("address") if match else name,
         "port": int(match.group("port")) if match and match.group("port").isdigit() else (match.group("port") if match else None),
+        "executable": executable,
+        **signing,
     })
 print(json.dumps(rows[:50], separators=(",", ":")))
 '
