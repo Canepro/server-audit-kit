@@ -115,18 +115,19 @@ daily_cleanup_enrichment() {
   local reports_dir="${SIGNALFORGE_DAILY_CLEANUP_REPORTS_DIR:-${CODEX_HOME:-$HOME/.codex}/automations/daily-cleanup/reports}"
   local stale_hours="${SIGNALFORGE_DAILY_CLEANUP_STALE_HOURS:-36}"
 
-  REPORT_PATH="$report_path" REPORTS_DIR="$reports_dir" STALE_HOURS="$stale_hours" python3 - <<'PY'
+REPORT_PATH="$report_path" REPORTS_DIR="$reports_dir" STALE_HOURS="$stale_hours" python3 - <<'PY'
 import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Optional
 
 
 def emit(key: str, value: str) -> None:
     print(f"{key}: {value}")
 
 
-def parse_iso(value: object) -> datetime | None:
+def parse_iso(value: object) -> Optional[datetime]:
     if not isinstance(value, str) or not value.strip():
         return None
     try:
@@ -225,7 +226,7 @@ try:
 except ValueError:
     stale_hours = 36.0
 
-report_path: Path | None = Path(report_path_raw).expanduser() if report_path_raw else None
+report_path: Optional[Path] = Path(report_path_raw).expanduser() if report_path_raw else None
 if report_path is None:
     reports_dir = Path(reports_dir_raw).expanduser()
     if reports_dir.is_dir():
