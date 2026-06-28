@@ -28,7 +28,7 @@ Good fits:
 ## Features
 
 - **Linux host audit**: System identity, networking, users, SSH config, firewall rules, installed packages, disk and memory usage, running services, and recent errors
-- **Mac diagnostics**: macOS version, FileVault, firewall, remote access, listening TCP services, disk, memory, and Homebrew update signals
+- **Mac diagnostics**: macOS version, FileVault, firewall, remote access, listening TCP services, disk, memory, Homebrew update signals, and bounded daily-cleanup metadata when a local cleanup report is available
 - **Container diagnostics**: Runtime, identity, state, health, restart/OOM signals, bounded current/previous unhealthy log excerpts, bounded CPU and memory snapshots, ports, privilege signals, mounts, secrets, and root filesystem posture for one container
 - **Kubernetes bundle export**: Normalized `kubernetes-bundle.v1` manifest built from `kubectl` JSON
 - **Push-first submission**: One wrapper for multipart upload and ingestion metadata
@@ -69,6 +69,20 @@ This writes a `container_diagnostics_<container>_<timestamp>.txt` artifact in th
 ```
 
 This writes a `mac_diagnostics_<hostname>_<timestamp>.txt` artifact in the structured text format SignalForge accepts as `mac-diagnostics`.
+
+When the workstation has a local Codex daily-cleanup lane, the collector also
+tries to read the newest cleanup report and append metadata-only enrichment such
+as cleanup freshness, reclaimed-space totals, retained-review summary counts,
+and protected large-store summaries. This does not make cleanup state a hard
+dependency for Mac collection.
+
+Useful environment overrides:
+
+```bash
+SIGNALFORGE_DAILY_CLEANUP_REPORT_PATH=/path/to/report.json ./collect-mac-diagnostics.sh
+SIGNALFORGE_DAILY_CLEANUP_REPORTS_DIR=/path/to/reports ./collect-mac-diagnostics.sh
+SIGNALFORGE_DAILY_CLEANUP_STALE_HOURS=36 ./collect-mac-diagnostics.sh
+```
 
 Useful options:
 
@@ -173,7 +187,7 @@ This path stays intentionally unchanged. Linux host collection does not require 
 - typed scope: `mac_host`
 - extra per-job inputs: none
 
-Mac collection should run on the workstation being inspected. It does not use the Linux host audit collector.
+Mac collection should run on the workstation being inspected. It does not use the Linux host audit collector. When the local daily-cleanup lane exists, the Mac collector may append metadata-only cleanup enrichment from the newest report, but the cleanup automation remains the source of truth for deletion policy and report generation.
 
 **Container diagnostics**
 

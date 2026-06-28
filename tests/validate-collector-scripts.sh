@@ -531,6 +531,70 @@ if [[ "$(uname -s)" == "Darwin" ]]; then
   grep -q '^=== mac-diagnostics ===$' "$TMP_DIR/mac.txt"
   grep -q '^os_name: macOS$' "$TMP_DIR/mac.txt"
   grep -q '^filevault_status:' "$TMP_DIR/mac.txt"
+
+  cat > "$TMP_DIR/daily-cleanup-report.json" <<'JSON'
+{
+  "run_id": "daily-cleanup-20260628T110210Z",
+  "finished_at": "2026-06-27T01:02:10Z",
+  "initial_free_space": {
+    "available_bytes": 225386639360
+  },
+  "final_free_space": {
+    "available_bytes": 225385250816
+  },
+  "free_space_delta_bytes": -1388544,
+  "cache_paths_removed": [
+    {
+      "path": "/Users/canepro/.npm/_cacache",
+      "status": "removed"
+    }
+  ],
+  "worktrees_removed": [],
+  "active_cache_skips": [
+    {
+      "path": "/Users/canepro/Library/Caches/com.apple.Safari",
+      "status": "failed"
+    },
+    {
+      "path": "uv cache",
+      "status": "skipped"
+    }
+  ],
+  "needs_review": [
+    {
+      "repo": "/Users/canepro/src/support-ai",
+      "path": "/Users/canepro/src/support-ai/.claude/worktrees/exciting-heisenberg-6743e7",
+      "reason": "not clearly merged, upstream-gone temp, or stale temp work",
+      "age_days": 53.0,
+      "upstream_gone": true
+    },
+    {
+      "repo": "/Users/canepro/src/codex-skills",
+      "path": "/Users/canepro/src/codex-skills/.claude/worktrees/condescending-poincare-73ad42",
+      "reason": "path missing; git worktree prune may be enough"
+    }
+  ],
+  "retained_large_stores": [
+    {
+      "path": "/Users/canepro/.codex",
+      "size_bytes": 6648254464,
+      "reason": "large store measured but protected from automatic deletion"
+    }
+  ],
+  "reclaimed_by_category": {
+    "npm": 221184
+  }
+}
+JSON
+
+  SIGNALFORGE_DAILY_CLEANUP_REPORT_PATH="$TMP_DIR/daily-cleanup-report.json" \
+    SIGNALFORGE_DAILY_CLEANUP_STALE_HOURS=1 \
+    ./collect-mac-diagnostics.sh --output "$TMP_DIR/mac-cleanup.txt"
+
+  grep -q '^daily_cleanup_report_status: stale$' "$TMP_DIR/mac-cleanup.txt"
+  grep -q '^daily_cleanup_cache_paths_removed_count: 1$' "$TMP_DIR/mac-cleanup.txt"
+  grep -q '^daily_cleanup_needs_review_count: 2$' "$TMP_DIR/mac-cleanup.txt"
+  grep -q '^daily_cleanup_retained_large_stores_json: ' "$TMP_DIR/mac-cleanup.txt"
 fi
 
 echo "validate-collector-scripts: ok"
